@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧾 即時花費記帳＆統整｜SG 2027</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #e9eef0;
+      color: #132a33;
+      line-height: 1.6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tracker-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background-color: #f4f7f8;
+      box-shadow: 0 0 36px rgba(11, 59, 73, 0.08);
+    }
+    .editorial-card {
+      background-color: #ffffff;
+      border: 1px solid #dce5e8;
+      box-shadow: 0 2px 10px rgba(11, 59, 73, 0.04);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-100 selection:text-teal-950">
+
+  <div class="tracker-shell pb-16">
+    <!-- 頂部深青色導覽列（與主誌風格一致） -->
+    <header class="bg-[#0B3B49] text-white sticky top-0 z-40 shadow-md">
+      <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[11px] font-extrabold">
+            🧾 即時記帳
+          </span>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
+            新加坡旅途花費計算＆統整
+          </h1>
+        </div>
+        <span class="text-[11px] text-teal-200 font-medium hidden sm:inline">
+          本機自動存檔
+        </span>
+      </div>
+    </header>
+
+    <!-- 獨立分頁內容區 -->
+    <main id="liveExpenseTab" class="px-4 sm:px-7 py-5 space-y-4">
+
+      <!-- 1. 即時總花費看板 ＋ 匯率設定 -->
+      <section class="editorial-card rounded-2xl p-4 sm:p-5 space-y-4 border-t-4 border-t-[#0F766E]">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <span class="text-[11px] font-bold tracking-wider text-[#0F766E] uppercase">
+              LIVE EXPENSE SUMMARY • 即時支出總覽
+            </span>
+            <h2 class="text-lg font-extrabold text-[#0B3B49] mt-0.5">
+              已記帳總花費統整
+            </h2>
+          </div>
+
+          <!-- 匯率調整器（預設 1 SGD = 25.46 TWD） -->
+          <div class="flex items-center gap-2 bg-[#f4f7f8] border border-[#dce5e8] rounded-xl px-3 py-1.5 self-start sm:self-auto">
+            <label for="rateInput" class="text-xs font-bold text-[#0B3B49] whitespace-nowrap">
+              匯率：1 SGD =
+            </label>
+            <input
+              id="rateInput"
+              type="number"
+              step="0.01"
+              min="1"
+              value="25.46"
+              oninput="updateExchangeRate(this.value)"
+              class="w-20 rounded-md bg-white border border-slate-300 px-2 py-0.5 text-xs font-extrabold text-[#0F766E] text-right focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+            />
+            <span class="text-xs font-bold text-slate-600">TWD</span>
+          </div>
+        </div>
+
+        <!-- 總計與筆數卡片 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-[#0B3B49] text-white p-3.5">
+            <div class="text-[11px] text-teal-200 font-semibold">累計新幣總額（SGD）</div>
+            <div id="totalSgdDisplay" class="text-xl font-extrabold mt-1">SGD $0.00</div>
+            <div id="entryCountDisplay" class="text-[11px] text-teal-100 mt-1">共 0 筆紀錄</div>
+          </div>
+
+          <div class="rounded-xl bg-teal-50/80 border border-teal-200 p-3.5">
+            <div class="text-[11px] text-[#0F766E] font-bold">換算台幣總額（TWD）</div>
+            <div id="totalTwdDisplay" class="text-xl font-extrabold text-[#0B3B49] mt-1">NT$ 0</div>
+            <div id="currentRateHint" class="text-[11px] text-slate-500 mt-1">依匯率 25.46 換算</div>
+          </div>
+
+          <div class="rounded-xl bg-amber-50/80 border border-amber-200 p-3.5">
+            <div class="text-[11px] text-amber-800 font-bold">6 人平均每人花費</div>
+            <div id="perPersonDisplay" class="text-sm font-extrabold text-slate-900 mt-1">
+              SGD $0.00 <span class="text-xs font-semibold text-amber-900">（NT$ 0）</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">3 大 2 小 1 幼（共 6 位）</div>
+          </div>
+        </div>
+
+        <!-- 四大分類即時小計 -->
+        <div>
+          <div class="text-xs font-bold text-slate-600 mb-2">📊 各分類支出統計</div>
+          <div id="categorySummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- 付款方式即時小計（現金 / 刷卡） -->
+        <div>
+          <div class="text-xs font-bold text-slate-600 mb-2">💳 付款方式統計（現金 / 刷卡）</div>
+          <div id="paymentSummaryGrid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- 2. 新增花費輸入表單 -->
+      <section class="editorial-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div class="border-b border-slate-100 pb-2.5">
+          <span class="text-[11px] font-bold tracking-wider text-[#0F766E] uppercase">
+            ADD EXPENSE • 快速記一筆
+          </span>
+          <h2 class="text-base font-extrabold text-[#0B3B49] mt-0.5">
+            新增花費紀錄
+          </h2>
+        </div>
+
+        <form onsubmit="addExpenseItem(event)" class="space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <!-- 天數選擇 -->
+            <div>
+              <label for="expDay" class="block text-[11px] font-bold text-slate-600 mb-1">旅遊天數</label>
+              <select
+                id="expDay"
+                class="w-full rounded-xl bg-[#f8fafb] border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-[#0B3B49] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              >
+                <option value="Day 1">Day 1</option>
+                <option value="Day 2">Day 2</option>
+                <option value="Day 3">Day 3</option>
+                <option value="Day 4">Day 4</option>
+                <option value="Day 5">Day 5</option>
+              </select>
+            </div>
+
+            <!-- 花費分類 -->
+            <div>
+              <label for="expCategory" class="block text-[11px] font-bold text-slate-600 mb-1">花費分類</label>
+              <select
+                id="expCategory"
+                class="w-full rounded-xl bg-[#f8fafb] border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-[#0B3B49] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              >
+                <option value="餐食">🍽️ 餐食</option>
+                <option value="交通">🚕 交通</option>
+                <option value="門票">🎟️ 門票</option>
+                <option value="購物">🛍️ 購物</option>
+              </select>
+            </div>
+
+            <!-- 付款方式 -->
+            <div>
+              <label for="expPayment" class="block text-[11px] font-bold text-slate-600 mb-1">付款方式</label>
+              <select
+                id="expPayment"
+                class="w-full rounded-xl bg-[#f8fafb] border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-[#0B3B49] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              >
+                <option value="現金">💵 現金</option>
+                <option value="刷卡">💳 刷卡</option>
+              </select>
+            </div>
+
+            <!-- 幣別選擇 -->
+            <div>
+              <label for="expCurrency" class="block text-[11px] font-bold text-slate-600 mb-1">輸入幣別</label>
+              <select
+                id="expCurrency"
+                onchange="previewConversion()"
+                class="w-full rounded-xl bg-[#f8fafb] border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold text-[#0B3B49] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              >
+                <option value="SGD">SGD（新幣 $）</option>
+                <option value="TWD">TWD（台幣 NT$）</option>
+              </select>
+            </div>
+
+            <!-- 金額輸入 -->
+            <div class="col-span-2 sm:col-span-1">
+              <label for="expAmount" class="block text-[11px] font-bold text-slate-600 mb-1">金額</label>
+              <input
+                id="expAmount"
+                type="number"
+                step="any"
+                min="0.01"
+                required
+                placeholder="例如：88"
+                oninput="previewConversion()"
+                class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs sm:text-sm font-extrabold text-[#0B3B49] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              />
+            </div>
+          </div>
+
+          <!-- 項目名稱與備註 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="expTitle" class="block text-[11px] font-bold text-slate-600 mb-1">項目名稱</label>
+              <input
+                id="expTitle"
+                type="text"
+                required
+                placeholder="例如：松發肉骨茶、6人座計程車、環球影城門票"
+                class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              />
+            </div>
+            <div>
+              <label for="expNote" class="block text-[11px] font-bold text-slate-600 mb-1">備註（選填）</label>
+              <input
+                id="expNote"
+                type="text"
+                placeholder="例如：刷卡 / 付現、含第5-6人車資"
+                class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/40"
+              />
+            </div>
+          </div>
+
+          <!-- 即時換算預覽列 ＋ 送出按鈕 -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div id="conversionPreview" class="text-xs font-semibold text-[#0F766E] bg-teal-50 border border-teal-200/80 rounded-xl px-3 py-2">
+              換算預覽：請輸入金額
+            </div>
+
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#0B3B49] active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer shrink-0"
+            >
+              ✅ 加入花費紀錄
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 3. 記帳明細清單＆天數篩選／匯出 -->
+      <section class="editorial-card rounded-2xl overflow-hidden">
+        <div class="p-4 border-b border-slate-200 bg-[#f8fafb] space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-[#0B3B49]">📋 已記帳明細與統整</h3>
+              <p id="filteredSubtotalBar" class="text-xs font-semibold text-[#0F766E] mt-0.5">
+                目前顯示（全部五天）：SGD $0.00（NT$ 0）
+              </p>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                onclick="copyExpenseSummary()"
+                class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 active:scale-95 text-[11px] font-semibold text-slate-700 border border-slate-200 transition cursor-pointer"
+              >
+                📋 複製 Excel 表格
+              </button>
+              <button
+                onclick="clearAllExpenses()"
+                class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 active:scale-95 text-[11px] font-semibold text-rose-700 border border-rose-200 transition cursor-pointer"
+              >
+                🗑️ 清空紀錄
+              </button>
+            </div>
+          </div>
+
+          <!-- 天數篩選列 -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button onclick="setExpenseDayFilter('ALL')" data-efilter="ALL" class="efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0B3B49] text-white transition cursor-pointer">
+              全部五天
+            </button>
+            <button onclick="setExpenseDayFilter('Day 1')" data-efilter="Day 1" class="efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 text-slate-600 transition cursor-pointer">
+              Day 1
+            </button>
+            <button onclick="setExpenseDayFilter('Day 2')" data-efilter="Day 2" class="efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 text-slate-600 transition cursor-pointer">
+              Day 2
+            </button>
+            <button onclick="setExpenseDayFilter('Day 3')" data-efilter="Day 3" class="efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 text-slate-600 transition cursor-pointer">
+              Day 3
+            </button>
+            <button onclick="setExpenseDayFilter('Day 4')" data-efilter="Day 4" class="efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 text-slate-600 transition cursor-pointer">
+              Day 4
+            </button>
+            <button onclick="setExpenseDayFilter('Day 5')" data-efilter="Day 5" class="efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 text-slate-600 transition cursor-pointer">
+              Day 5
+            </button>
+          </div>
+        </div>
+
+        <div id="expenseListContainer" class="p-3 sm:p-4 bg-[#f4f7f8]/60 overflow-x-auto"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toastMsg" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-[#0B3B49] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap">
+    已更新！
+  </div>
+
+  <script>
+    // 本地儲存鍵名
+    const STORAGE_KEY_EXPENSES = "sg_2027_live_expenses_v1";
+    const STORAGE_KEY_RATE = "sg_2027_sgd_rate_v1";
+    const DEFAULT_RATE = 25.46;
+
+    // 狀態變數
+    let exchangeRate = DEFAULT_RATE;
+    let expenseItems = [];
+    let currentDayFilter = "ALL";
+
+    // 分類徽章樣式
+    const CATEGORY_STYLES = {
+      "餐食": { icon: "🍽️", badge: "bg-amber-100 text-amber-900" },
+      "交通": { icon: "🚕", badge: "bg-sky-100 text-sky-900" },
+      "門票": { icon: "🎟️", badge: "bg-teal-100 text-teal-900" },
+      "購物": { icon: "🛍️", badge: "bg-pink-100 text-pink-900" }
+    };
+
+    // 付款方式樣式（預設舊資料若無 payment 則視為「現金」）
+    const PAYMENT_STYLES = {
+      "現金": { icon: "💵", badge: "bg-emerald-100 text-emerald-900" },
+      "刷卡": { icon: "💳", badge: "bg-indigo-100 text-indigo-900" }
+    };
+
+    function normalizePayment(val) {
+      return val === "刷卡" ? "刷卡" : "現金";
+    }
+
+    // 載入儲存資料
+    function loadSavedData() {
+      try {
+        const savedRate = parseFloat(localStorage.getItem(STORAGE_KEY_RATE));
+        if (!isNaN(savedRate) && savedRate > 0) {
+          exchangeRate = savedRate;
+        }
+        const rateInput = document.getElementById("rateInput");
+        if (rateInput) rateInput.value = exchangeRate;
+
+        const raw = localStorage.getItem(STORAGE_KEY_EXPENSES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            expenseItems = parsed;
+          }
+        }
+      } catch (e) {
+        expenseItems = [];
+      }
+    }
+
+    // 儲存記帳清單
+    function persistExpenses() {
+      try {
+        localStorage.setItem(STORAGE_KEY_EXPENSES, JSON.stringify(expenseItems));
+      } catch (e) {
+        // 忽略無痕模式儲存限制
+      }
+    }
+
+    // 更新匯率
+    function updateExchangeRate(val) {
+      const parsed = parseFloat(val);
+      if (!isNaN(parsed) && parsed > 0) {
+        exchangeRate = parsed;
+        try {
+          localStorage.setItem(STORAGE_KEY_RATE, String(exchangeRate));
+        } catch (e) {}
+      }
+      previewConversion();
+      renderAllExpenseViews();
+    }
+
+    // 輸入金額時即時換算預覽
+    function previewConversion() {
+      const currency = document.getElementById("expCurrency").value;
+      const amountVal = parseFloat(document.getElementById("expAmount").value);
+      const previewEl = document.getElementById("conversionPreview");
+
+      if (isNaN(amountVal) || amountVal <= 0) {
+        previewEl.textContent = "換算預覽：請輸入金額";
+        return;
+      }
+
+      if (currency === "SGD") {
+        const twd = Math.round(amountVal * exchangeRate);
+        previewEl.textContent = `換算預覽：SGD $${amountVal.toFixed(2)} ≈ NT$ ${twd.toLocaleString()}（匯率 ${exchangeRate}）`;
+      } else {
+        const sgd = amountVal / exchangeRate;
+        previewEl.textContent = `換算預覽：NT$ ${Math.round(amountVal).toLocaleString()} ≈ SGD $${sgd.toFixed(2)}（匯率 ${exchangeRate}）`;
+      }
+    }
+
+    // 新增一筆花費
+    function addExpenseItem(event) {
+      event.preventDefault();
+
+      const day = document.getElementById("expDay").value;
+      const category = document.getElementById("expCategory").value;
+      const payment = normalizePayment(document.getElementById("expPayment").value);
+      const currency = document.getElementById("expCurrency").value;
+      const amount = parseFloat(document.getElementById("expAmount").value);
+      const title = document.getElementById("expTitle").value.trim();
+      const note = document.getElementById("expNote").value.trim();
+
+      if (!title || isNaN(amount) || amount <= 0) {
+        showToast("請填寫項目名稱與正確金額");
+        return;
+      }
+
+      // 統一換算成 SGD 基準儲存，顯示時依最新匯率即時換算 TWD
+      const sgdAmount = currency === "SGD" ? amount : amount / exchangeRate;
+
+      const newRecord = {
+        id: "exp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        day,
+        category,
+        payment,
+        title,
+        note,
+        originalCurrency: currency,
+        originalAmount: amount,
+        sgdAmount,
+        createdAt: new Date().toLocaleTimeString("zh-Hant", { hour: "2-digit", minute: "2-digit" })
+      };
+
+      expenseItems.unshift(newRecord);
+      persistExpenses();
+
+      // 重置輸入欄位
+      document.getElementById("expAmount").value = "";
+      document.getElementById("expTitle").value = "";
+      document.getElementById("expNote").value = "";
+      previewConversion();
+
+      renderAllExpenseViews();
+      showToast("已新增「" + title + "」（" + payment + "）");
+    }
+
+    // 刪除單筆花費
+    function deleteExpenseItem(id) {
+      expenseItems = expenseItems.filter(item => item.id !== id);
+      persistExpenses();
+      renderAllExpenseViews();
+      showToast("已刪除該筆花費");
+    }
+
+    // 清空全部花費紀錄
+    function clearAllExpenses() {
+      if (expenseItems.length === 0) {
+        showToast("目前沒有任何記帳紀錄");
+        return;
+      }
+      expenseItems = [];
+      persistExpenses();
+      renderAllExpenseViews();
+      showToast("已清空所有記帳紀錄");
+    }
+
+    // 切換天數篩選
+    function setExpenseDayFilter(day) {
+      currentDayFilter = day;
+      document.querySelectorAll(".efilter-btn").forEach(btn => {
+        if (btn.getAttribute("data-efilter") === day) {
+          btn.className = "efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#0B3B49] text-white transition cursor-pointer";
+        } else {
+          btn.className = "efilter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 text-slate-600 transition cursor-pointer";
+        }
+      });
+      renderExpenseList();
+    }
+
+    // 渲染總覽、分類統計與明細
+    function renderAllExpenseViews() {
+      const totalSgd = expenseItems.reduce((sum, item) => sum + Number(item.sgdAmount || 0), 0);
+      const totalTwd = Math.round(totalSgd * exchangeRate);
+      const perSgd = totalSgd / 6;
+      const perTwd = Math.round(totalTwd / 6);
+
+      document.getElementById("totalSgdDisplay").textContent = `SGD $${totalSgd.toFixed(2)}`;
+      document.getElementById("totalTwdDisplay").textContent = `NT$ ${totalTwd.toLocaleString()}`;
+      document.getElementById("entryCountDisplay").textContent = `共 ${expenseItems.length} 筆紀錄`;
+      document.getElementById("currentRateHint").textContent = `依匯率 ${exchangeRate} 換算`;
+      document.getElementById("perPersonDisplay").innerHTML =
+        `SGD $${perSgd.toFixed(2)} <span class="text-xs font-semibold text-amber-900">（NT$ ${perTwd.toLocaleString()}）</span>`;
+
+      // 各分類小計
+      const cats = ["餐食", "交通", "門票", "購物"];
+      const catGrid = document.getElementById("categorySummaryGrid");
+      catGrid.innerHTML = cats.map(cat => {
+        const sumSgd = expenseItems
+          .filter(i => i.category === cat)
+          .reduce((acc, i) => acc + Number(i.sgdAmount || 0), 0);
+        const sumTwd = Math.round(sumSgd * exchangeRate);
+        const meta = CATEGORY_STYLES[cat];
+        return `
+          <div class="rounded-xl bg-[#f8fafb] border border-slate-200/90 p-2.5">
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <span>${meta.icon} ${cat}</span>
+              <span class="text-[#0F766E]">SGD $${sumSgd.toFixed(2)}</span>
+            </div>
+            <div class="text-xs font-extrabold text-[#0B3B49] mt-1">
+              NT$ ${sumTwd.toLocaleString()}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 現金 / 刷卡即時小計
+      const payMethods = ["現金", "刷卡"];
+      const payGrid = document.getElementById("paymentSummaryGrid");
+      if (payGrid) {
+        payGrid.innerHTML = payMethods.map(method => {
+          const sumSgd = expenseItems
+            .filter(i => normalizePayment(i.payment) === method)
+            .reduce((acc, i) => acc + Number(i.sgdAmount || 0), 0);
+          const sumTwd = Math.round(sumSgd * exchangeRate);
+          const pMeta = PAYMENT_STYLES[method];
+          return `
+            <div class="rounded-xl bg-[#f8fafb] border border-slate-200/90 p-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-bold text-slate-700">${pMeta.icon} ${method}</div>
+                <div class="text-xs font-extrabold text-[#0B3B49] mt-0.5">NT$ ${sumTwd.toLocaleString()}</div>
+              </div>
+              <div class="text-xs font-extrabold text-[#0F766E] text-right">
+                SGD $${sumSgd.toFixed(2)}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      renderExpenseList();
+    }
+
+    // 渲染篩選後的記帳明細（表格顯示）
+    function renderExpenseList() {
+      const listEl = document.getElementById("expenseListContainer");
+      const subtotalBar = document.getElementById("filteredSubtotalBar");
+
+      const filtered = currentDayFilter === "ALL"
+        ? expenseItems
+        : expenseItems.filter(item => item.day === currentDayFilter);
+
+      const subSgd = filtered.reduce((sum, item) => sum + Number(item.sgdAmount || 0), 0);
+      const subTwd = Math.round(subSgd * exchangeRate);
+      const label = currentDayFilter === "ALL" ? "全部五天" : currentDayFilter;
+      subtotalBar.textContent = `目前顯示（${label}・${filtered.length} 筆）：SGD $${subSgd.toFixed(2)}（NT$ ${subTwd.toLocaleString()}）`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-xl border border-dashed border-slate-300 p-6 text-center space-y-1">
+            <div class="text-sm font-bold text-slate-600">尚無「${label}」的記帳紀錄</div>
+            <div class="text-xs text-slate-400">使用上方表單輸入花費，系統會自動計算新幣與台幣總額。</div>
+          </div>
+        `;
+        return;
+      }
+
+      const rowsHtml = filtered.map(item => {
+        const twdVal = Math.round(item.sgdAmount * exchangeRate);
+        const catMeta = CATEGORY_STYLES[item.category] || { icon: "🧾", badge: "bg-slate-100 text-slate-800" };
+        const payLabel = normalizePayment(item.payment);
+        const payMeta = PAYMENT_STYLES[payLabel];
+        const origText = item.originalCurrency === "TWD"
+          ? `原 NT$ ${Math.round(item.originalAmount).toLocaleString()}`
+          : `原 SGD $${Number(item.originalAmount).toFixed(2)}`;
+
+        return `
+          <tr class="bg-white hover:bg-teal-50/30 transition border-b border-slate-100 last:border-b-0">
+            <td class="px-3 py-2.5 whitespace-nowrap align-top">
+              <span class="px-2 py-0.5 rounded bg-[#0B3B49] text-white text-[10.5px] font-bold">${item.day}</span>
+              ${item.createdAt ? `<div class="text-[10px] text-slate-400 mt-0.5">${item.createdAt}</div>` : ""}
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap align-top">
+              <div class="flex flex-col items-start gap-1">
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-bold ${catMeta.badge}">${catMeta.icon} ${item.category}</span>
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-bold ${payMeta.badge}">${payMeta.icon} ${payLabel}</span>
+              </div>
+            </td>
+            <td class="px-3 py-2.5 align-top min-w-[140px]">
+              <div class="text-xs sm:text-[13px] font-bold text-[#0B3B49] break-words">${item.title}</div>
+              ${item.note ? `<div class="text-[11px] text-slate-500 break-words mt-0.5">📝 ${item.note}</div>` : ""}
+              <div class="text-[10.5px] text-slate-400 mt-0.5">${origText}</div>
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-right align-top">
+              <div class="text-xs sm:text-[13px] font-extrabold text-[#0F766E]">SGD $${Number(item.sgdAmount).toFixed(2)}</div>
+              <div class="text-xs font-bold text-[#0B3B49] mt-0.5">NT$ ${twdVal.toLocaleString()}</div>
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-center align-top">
+              <button
+                onclick="deleteExpenseItem('${item.id}')"
+                class="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 active:scale-95 text-[11px] font-semibold text-rose-700 border border-rose-200 transition cursor-pointer"
+              >
+                刪除
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      listEl.innerHTML = `
+        <table class="w-full text-left border-collapse rounded-xl overflow-hidden shadow-xs">
+          <thead>
+            <tr class="bg-[#0B3B49] text-white text-[11px] font-bold">
+              <th class="px-3 py-2 whitespace-nowrap">天數</th>
+              <th class="px-3 py-2 whitespace-nowrap">分類 / 付款</th>
+              <th class="px-3 py-2">項目與備註</th>
+              <th class="px-3 py-2 whitespace-nowrap text-right">金額換算</th>
+              <th class="px-3 py-2 whitespace-nowrap text-center">操作</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            ${rowsHtml}
+          </tbody>
+          <tfoot>
+            <tr class="bg-[#E1F0F2] text-[#0B3B49] font-extrabold text-xs border-t-2 border-[#0F766E]/30">
+              <td colspan="3" class="px-3 py-2.5">${label} 小計（共 ${filtered.length} 筆）</td>
+              <td class="px-3 py-2.5 whitespace-nowrap text-right">
+                <div>SGD $${subSgd.toFixed(2)}</div>
+                <div class="text-[11px] text-[#0F766E]">NT$ ${subTwd.toLocaleString()}</div>
+              </td>
+              <td class="px-3 py-2.5"></td>
+            </tr>
+          </tfoot>
+        </table>
+      `;
+    }
+
+    // 複製目前篩選範圍的對帳文字（Tab 分隔格式，可直接貼入 Excel / .xls 表格）
+    function copyExpenseSummary() {
+      const filtered = currentDayFilter === "ALL"
+        ? expenseItems
+        : expenseItems.filter(item => item.day === currentDayFilter);
+
+      if (filtered.length === 0) {
+        showToast("目前沒有可複製的花費明細");
+        return;
+      }
+
+      // 將單一儲存格內容安全轉為 Excel 可辨識的 TSV 欄位（跳脫雙引號並移除換行）
+      const toCell = (val) => {
+        const str = String(val ?? "").replace(/[\r\n]+/g, " ").trim();
+        return '"' + str.replace(/"/g, '""') + '"';
+      };
+
+      const subSgd = filtered.reduce((sum, item) => sum + Number(item.sgdAmount || 0), 0);
+      const subTwd = Math.round(subSgd * exchangeRate);
+      const totalLabel = currentDayFilter === "ALL" ? "全部五天合計" : `${currentDayFilter} 合計`;
+
+      const headers = [
+        "天數",
+        "時間",
+        "分類",
+        "付款方式",
+        "項目名稱",
+        "備註",
+        "原始幣別",
+        "原始金額",
+        "新幣金額 (SGD)",
+        "台幣金額 (TWD)",
+        "匯率 (1 SGD = TWD)"
+      ];
+
+      const dataRows = filtered.map(i => {
+        const twd = Math.round(i.sgdAmount * exchangeRate);
+        const pay = normalizePayment(i.payment);
+        return [
+          i.day,
+          i.createdAt || "",
+          i.category,
+          pay,
+          i.title,
+          i.note || "",
+          i.originalCurrency || "SGD",
+          Number(i.originalAmount ?? i.sgdAmount).toFixed(2),
+          Number(i.sgdAmount).toFixed(2),
+          twd,
+          exchangeRate
+        ].map(toCell).join("\t");
+      });
+
+      const footerRow = [
+        totalLabel,
+        "",
+        "",
+        "",
+        `共 ${filtered.length} 筆`,
+        "",
+        "",
+        "",
+        subSgd.toFixed(2),
+        subTwd,
+        exchangeRate
+      ].map(toCell).join("\t");
+
+      const tsvOutput = [
+        headers.map(toCell).join("\t"),
+        ...dataRows,
+        footerRow
+      ].join("\n");
+
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = tsvOutput;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("已複製 Excel 表格！可直接貼入 .xls / 試算表");
+      } catch (e) {
+        showToast("請手動選取文字複製");
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toastMsg");
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add("opacity-0");
+      }, 2200);
+    }
+
+    // 初始化
+    window.addEventListener("DOMContentLoaded", () => {
+      loadSavedData();
+      previewConversion();
+      renderAllExpenseViews();
+    });
+  </script>
+</body>
+</html>
